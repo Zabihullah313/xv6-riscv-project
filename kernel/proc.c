@@ -20,6 +20,8 @@ extern void forkret(void);
 static void freeproc(struct proc *p);
 
 extern char trampoline[]; // trampoline.S
+extern uint ticks;
+
 
 // helps ensure that wakeups of wait()ing
 // parents are not lost. helps obey the
@@ -418,6 +420,20 @@ kwait(uint64 addr)
   }
 }
 
+
+static uint
+lottery_rand(void)
+{
+  static uint seed = 0;
+
+  if(seed == 0)
+    seed = ticks + 1;
+
+  seed = seed * 1103515245 + 12345;
+  return seed;
+}
+
+
 // Per-CPU process scheduler.
 // Each CPU calls scheduler() after setting itself up.
 // Scheduler never returns.  It loops, doing:
@@ -432,55 +448,56 @@ scheduler(void)
   struct cpu *c = mycpu();
 
   c->proc = 0;
-  for (;;) {
-    // The most recent process to run may have had interrupts
-    // turned off; enable them to avoid a deadlock if all
-    // processes are waiting. Then turn them back off
-    // to avoid a possible race between an interrupt
-    // and wfi.
+  for(;;){
     intr_on();
-    intr_off();
-    struct proc *selected = 0;
-    int highest_priority = -1;
-    int found = 0;
 
+    int total_tickets = 0;
+    int current = 0;
+    int winning_ticket = 0;
+
+    // Pass 1: count total tickets of RUNNABLE processes
     for(p = proc; p < &proc[NPROC]; p++){
-    acquire(&p->lock);
-
- 	   if(p->state == RUNNABLE){
-        	if(selected == 0 || p->priority > highest_priority){
-            	selected = p;
-           	 highest_priority = p->priority;
-        	}
-       	}
-
-    release(&p->lock);
-}
-
-if(selected){
-    acquire(&selected->lock);
-
-    if(selected->state == RUNNABLE){
-
-        found = 1;
-
-        selected->state = RUNNING;
-
-        c->proc = selected;
-
-        swtch(&c->context, &selected->context);
-
-        c->proc = 0;
+      acquire(&p->lock);
+      if(p->state == RUNNABLE)
+        total_tickets += p->tickets;
+      release(&p->lock);
     }
 
-    release(&selected->lock);
+    // If nothing is runnable, just try again later
+    if(total_tickets == 0){
+      continue;
+    }
+
+    // Pick the winning ticket
+    winning_ticket = (lottery_rand() % total_tickets) + 1;
+
+    // Pass 2: find the process that owns the winning ticket
+    for(p = proc; p < &proc[NPROC]; p++){
+      acquire(&p->lock);
+
+      if(p->state == RUNNABLE){
+        current += p->tickets;
+
+        if(current >= winning_ticket){
+          p->state = RUNNING;
+          c->proc = p;
+
+          swtch(&c->context, &p->context);
+
+          c->proc = 0;
+          release(&p->lock);
+          break;
+        }
+      }
+
+      release(&p->lock);
+    }
+  }
 }
 
-if(found == 0){
-    asm volatile("wfi");
-		}
-	}
-}
+
+
+
 // Switch to scheduler.  Must hold only p->lock
 // and have changed proc->state. Saves and restores
 // intena because intena is a property of this
