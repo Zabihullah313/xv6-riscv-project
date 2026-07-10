@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "pinfo.h"
 
 struct cpu cpus[NCPU];
 
@@ -688,5 +689,24 @@ procdump(void)
       state = "???";
     printk("%d %s %s", p->pid, state, p->name);
     printk("\n");
+  }
+}
+
+
+//p.part1
+
+void
+getpinfo(struct pinfo *info)
+{
+  struct proc *p;
+  int i = 0;
+
+  for(p = proc; p < &proc[NPROC]; p++, i++){
+    acquire(&p->lock);
+    info[i].pid = p->pid;
+    info[i].state = p->state;
+    info[i].priority = 0;
+    info[i].tickets = 0;
+    release(&p->lock);
   }
 }
