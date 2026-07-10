@@ -144,6 +144,7 @@ UPROGS=\
 	$U/_zombie\
 	$U/_ps\
 	$U/_chpri\
+	$U/_settickets\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\

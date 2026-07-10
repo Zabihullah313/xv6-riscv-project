@@ -139,3 +139,18 @@ sys_setpriority(void)
 
   return setpriority(pid, priority);
 }
+
+//p.part3
+
+uint64
+sys_settickets(void)
+{
+  int pid;
+  int tickets;
+
+  argint(0, &pid);
+  argint(1, &tickets);
+
+  return settickets(pid, tickets);
+}
+

@@ -126,6 +126,7 @@ found:
   p->pid = allocpid();
   p->state = USED;
   p->priority = 50;
+  p->tickets = 1;
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -291,6 +292,7 @@ kfork(void)
   np->cwd = idup(p->cwd);
 
   safestrcpy(np->name, p->name, sizeof(p->name));
+  np->tickets = p->tickets;
 
   pid = np->pid;
 
@@ -722,7 +724,7 @@ getpinfo(struct pinfo *info)
     info[i].pid = p->pid;
     info[i].state = p->state;
     info[i].priority = p->priority;
-    info[i].tickets = 0;
+    info[i].tickets = p->tickets;
     release(&p->lock);
   }
 }
@@ -741,6 +743,31 @@ setpriority(int pid, int priority)
 
     if(p->pid == pid){
       p->priority = priority;
+      release(&p->lock);
+      return 0;
+    }
+
+    release(&p->lock);
+  }
+
+  return -1;
+}
+
+//p.part3
+
+int
+settickets(int pid, int tickets)
+{
+  struct proc *p;
+
+  if(tickets < 1)
+    return -1;
+
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+
+    if(p->pid == pid){
+      p->tickets = tickets;
       release(&p->lock);
       return 0;
     }

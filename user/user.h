@@ -28,6 +28,7 @@ int uptime(void);
 int sync(void);
 int getpinfo(struct pinfo *);
 int setpriority(int pid, int priority);
+int settickets(int pid, int tickets);
 
 // ulib.c
 int stat(const char *, struct stat *);
