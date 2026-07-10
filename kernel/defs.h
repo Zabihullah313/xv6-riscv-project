@@ -185,5 +185,8 @@ void            virtio_disk_intr(void);
 // p.part1
 void getpinfo(struct pinfo *);
 
+//p.part2
+int setpriority(int pid, int priority);
+
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x) / sizeof((x)[0]))

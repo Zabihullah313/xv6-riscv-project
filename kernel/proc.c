@@ -726,3 +726,27 @@ getpinfo(struct pinfo *info)
     release(&p->lock);
   }
 }
+
+
+
+//p.part2
+
+int
+setpriority(int pid, int priority)
+{
+  struct proc *p;
+
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+
+    if(p->pid == pid){
+      p->priority = priority;
+      release(&p->lock);
+      return 0;
+    }
+
+    release(&p->lock);
+  }
+
+  return -1;
+}
