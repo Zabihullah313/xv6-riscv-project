@@ -143,6 +143,7 @@ UPROGS=\
 	$U/_wc\
 	$U/_zombie\
 	$U/_ps\
+	$U/_chpri\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\
