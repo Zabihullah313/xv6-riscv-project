@@ -438,32 +438,47 @@ scheduler(void)
     // and wfi.
     intr_on();
     intr_off();
-
+    struct proc *selected = 0;
+    int highest_priority = -1;
     int found = 0;
-    for (p = proc; p < &proc[NPROC]; p++) {
-      acquire(&p->lock);
-      if (p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        c->proc = p;
-        swtch(&c->context, &p->context);
 
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
-        c->proc = 0;
-        found = 1;
-      }
-      release(&p->lock);
-    }
-    if (found == 0) {
-      // nothing to run; stop running on this core until an interrupt.
-      asm volatile("wfi");
-    }
-  }
+    for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+
+ 	   if(p->state == RUNNABLE){
+        	if(selected == 0 || p->priority > highest_priority){
+            	selected = p;
+           	 highest_priority = p->priority;
+        	}
+       	}
+
+    release(&p->lock);
 }
 
+if(selected){
+    acquire(&selected->lock);
+
+    if(selected->state == RUNNABLE){
+
+        found = 1;
+
+        selected->state = RUNNING;
+
+        c->proc = selected;
+
+        swtch(&c->context, &selected->context);
+
+        c->proc = 0;
+    }
+
+    release(&selected->lock);
+}
+
+if(found == 0){
+    asm volatile("wfi");
+		}
+	}
+}
 // Switch to scheduler.  Must hold only p->lock
 // and have changed proc->state. Saves and restores
 // intena because intena is a property of this
