@@ -22,6 +22,8 @@ static void freeproc(struct proc *p);
 extern char trampoline[]; // trampoline.S
 extern uint ticks;
 
+static struct spinlock lottery_lock;
+static uint lottery_seed;
 
 // helps ensure that wakeups of wait()ing
 // parents are not lost. helps obey the
@@ -54,6 +56,7 @@ procinit(void)
 
   initlock(&pid_lock, "nextpid");
   initlock(&wait_lock, "wait_lock");
+  initlock(&lottery_lock, "lottery");
   for (p = proc; p < &proc[NPROC]; p++) {
     initlock(&p->lock, "proc");
     p->state = UNUSED;
@@ -420,19 +423,25 @@ kwait(uint64 addr)
   }
 }
 
+static uint lottery_seed = 1;
 
 static uint
 lottery_rand(void)
 {
-  static uint seed = 0;
+    acquire(&lottery_lock);
 
-  if(seed == 0)
-    seed = ticks + 1;
+    lottery_seed =
+        lottery_seed * 1664525 +
+        1013904223 +
+        ticks +
+        cpuid();
 
-  seed = seed * 1103515245 + 12345;
-  return seed;
+    uint r = lottery_seed;
+
+    release(&lottery_lock);
+
+    return r;
 }
-
 
 // Per-CPU process scheduler.
 // Each CPU calls scheduler() after setting itself up.

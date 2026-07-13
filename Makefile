@@ -145,6 +145,7 @@ UPROGS=\
 	$U/_ps\
 	$U/_chpri\
 	$U/_settickets\
+	$U/_lotterytest\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\
