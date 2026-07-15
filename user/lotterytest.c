@@ -2,6 +2,9 @@
 #include "kernel/param.h"
 #include "user/user.h"
 
+#define HIGH_TICKETS   100
+#define LOW_TICKETS     10
+
 struct result {
   int pid;
   int tickets;
@@ -55,7 +58,7 @@ main(void)
 
   if(p1 == 0){
     close(fd[0]);
-    run_child(100, fd[1]);
+    run_child(HIGH_TICKETS, fd[1]);
   }
 
   int p2 = fork();
@@ -66,7 +69,7 @@ main(void)
 
   if(p2 == 0){
     close(fd[0]);
-    run_child(10, fd[1]);
+    run_child(LOW_TICKETS, fd[1]);
   }
 
   // Parent

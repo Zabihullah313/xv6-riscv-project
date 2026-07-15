@@ -23,7 +23,7 @@ extern char trampoline[]; // trampoline.S
 extern uint ticks;
 
 static struct spinlock lottery_lock;
-static uint lottery_seed;
+
 
 // helps ensure that wakeups of wait()ing
 // parents are not lost. helps obey the
@@ -298,7 +298,7 @@ kfork(void)
 
   safestrcpy(np->name, p->name, sizeof(p->name));
   np->tickets = p->tickets;
-
+  
   pid = np->pid;
 
   release(&np->lock);
@@ -423,6 +423,103 @@ kwait(uint64 addr)
   }
 }
 
+
+
+
+
+
+
+
+// Per-CPU process scheduler.
+// Each CPU calls scheduler() after setting itself up.
+// Scheduler never returns.  It loops, doing:
+//  - choose a process to run.
+//  - swtch to start running that process.
+//  - eventually that process transfers control
+//    via swtch back to the scheduler.
+
+
+
+#ifdef PRIORITY
+
+static int lastpick = 0;
+
+void
+scheduler(void)
+{
+  struct proc *p;
+  struct proc *best;
+  struct cpu *c = mycpu();
+  int bestpri;
+  int bestidx;
+
+  c->proc = 0;
+
+  for(;;){
+    intr_on();
+
+    best = 0;
+    bestpri = 101;
+    bestidx = -1;
+
+    // مرحله اول: پیدا کردن بالاترین اولویت
+    for(p = proc; p < &proc[NPROC]; p++){
+      acquire(&p->lock);
+
+      if(p->state == RUNNABLE && p->priority < bestpri)
+        bestpri = p->priority;
+
+      release(&p->lock);
+    }
+
+    // اگر هیچ پروسس آماده‌ای وجود نداشت
+    if(bestpri == 101){
+      asm volatile("wfi");
+      continue;
+    }
+
+    // مرحله دوم: Round Robin بین پروسس‌های هم‌اولویت
+    for(int i = 0; i < NPROC; i++){
+
+      int idx = (lastpick + i) % NPROC;
+      p = &proc[idx];
+
+      acquire(&p->lock);
+
+      if(p->state == RUNNABLE && p->priority == bestpri){
+        best = p;
+        bestidx = idx;
+        break;
+      }
+
+      release(&p->lock);
+    }
+
+    if(best == 0)
+      continue;
+
+    best->state = RUNNING;
+    c->proc = best;
+
+    swtch(&c->context, &best->context);
+
+    c->proc = 0;
+
+    lastpick = (bestidx + 1) % NPROC;
+
+    release(&best->lock);
+  }
+}
+
+#endif
+
+
+
+
+
+
+#ifdef LOTTERY
+
 static uint lottery_seed = 1;
 
 static uint
@@ -443,13 +540,8 @@ lottery_rand(void)
     return r;
 }
 
-// Per-CPU process scheduler.
-// Each CPU calls scheduler() after setting itself up.
-// Scheduler never returns.  It loops, doing:
-//  - choose a process to run.
-//  - swtch to start running that process.
-//  - eventually that process transfers control
-//    via swtch back to the scheduler.
+
+
 void
 scheduler(void)
 {
@@ -457,44 +549,51 @@ scheduler(void)
   struct cpu *c = mycpu();
 
   c->proc = 0;
+
   for(;;){
+
     intr_on();
 
-    int total_tickets = 0;
-    int current = 0;
-    int winning_ticket = 0;
+    int total = 0;
 
-    // Pass 1: count total tickets of RUNNABLE processes
+    // Pass 1: count tickets
     for(p = proc; p < &proc[NPROC]; p++){
       acquire(&p->lock);
+
       if(p->state == RUNNABLE)
-        total_tickets += p->tickets;
+        total += p->tickets;
+
       release(&p->lock);
     }
 
-    // If nothing is runnable, just try again later
-    if(total_tickets == 0){
+    if(total == 0){
+      asm volatile("wfi");
       continue;
     }
 
-    // Pick the winning ticket
-    winning_ticket = (lottery_rand() % total_tickets) + 1;
+    int winner = (lottery_rand() % total) + 1;
 
-    // Pass 2: find the process that owns the winning ticket
+    int current = 0;
+
     for(p = proc; p < &proc[NPROC]; p++){
+
       acquire(&p->lock);
 
       if(p->state == RUNNABLE){
+
         current += p->tickets;
 
-        if(current >= winning_ticket){
+        if(current >= winner){
+
           p->state = RUNNING;
           c->proc = p;
 
           swtch(&c->context, &p->context);
 
           c->proc = 0;
+
           release(&p->lock);
+
           break;
         }
       }
@@ -504,8 +603,7 @@ scheduler(void)
   }
 }
 
-
-
+#endif
 
 // Switch to scheduler.  Must hold only p->lock
 // and have changed proc->state. Saves and restores

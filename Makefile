@@ -60,6 +60,7 @@ LD = $(TOOLPREFIX)ld
 OBJCOPY = $(TOOLPREFIX)objcopy
 OBJDUMP = $(TOOLPREFIX)objdump
 
+
 CFLAGS = -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb -gdwarf-2
 CFLAGS += -march=rv64gc
 CFLAGS += -std=gnu99
@@ -75,6 +76,17 @@ CFLAGS += -fno-builtin-memcpy -Wno-main
 CFLAGS += -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf
 CFLAGS += -I.
 CFLAGS += $(shell $(CC) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
+
+# Scheduler selection
+SCHEDULER ?= LOTTERY
+
+ifeq ($(SCHEDULER),PRIORITY)
+CFLAGS += -DPRIORITY
+endif
+
+ifeq ($(SCHEDULER),LOTTERY)
+CFLAGS += -DLOTTERY
+endif
 
 # Disable PIE when possible (for Ubuntu 16.10 toolchain)
 ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]no-pie'),)
@@ -146,6 +158,7 @@ UPROGS=\
 	$U/_chpri\
 	$U/_settickets\
 	$U/_lotterytest\
+	$U/_prioritytest\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\
